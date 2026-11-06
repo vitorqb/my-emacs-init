@@ -74,6 +74,20 @@
                "http:://foo.com")))
     (should (equal (my/gh//browse-file-url "foo") "http:://foo.com"))))
 
+(my/gh-test/deftest my/gh/test-view-pr ()
+  (let ((buff "*test-view-pr*"))
+    (my/gh-test/with-buffer-cleanup buff
+        (my/gh-test/with-current-pr-number "123"
+          (let ((process))
+            (cl-letf (((symbol-function 'my/gh//start-pr-view-process)
+                       (lambda (x)
+                         (should (equal x "123"))
+                         (setq process (start-process-shell-command "test-view-pr" buff "echo '## Title'")))))
+              (my/gh/view-pr)
+              (while (process-live-p process)
+                (accept-process-output process 0 500))
+              (should (s-starts-with? "## Title" (get-buffer-as-string buff)))))))))
+
 (my/gh-test/deftest my/gh/test-get-pr-list ()
   (let ((gh-fake-output (-> (file-name-concat "test-assets" "fake-pr-list.json")
                             (get-file-as-string))))
@@ -135,7 +149,7 @@
         (let ((default-directory "/tmp/foo"))
           (call-interactively #'my/gh/edit-pr-body)
           (should (equal (buffer-name) my/gh/edit-pr-body-buffer-name))
-          (should (equal (buffer-substring (point-min) (point-max)) "BODY!"))
+          (should (equal (get-buffer-as-string) "BODY!"))
           (should (equal my/gh//edit-pr-metadata-default-directory "/tmp/foo"))
           (should (equal my/gh//edit-pr-metadata-current-pr-number "123"))
           (should (equal major-mode 'my/gh/edit-pr-body-mode)))))))
@@ -181,8 +195,7 @@
                    (should (equal buffer (current-buffer)))))))
       (-> (my/gh/insert-commit-msg "/tmp" (current-buffer))
           (accept-process-output 5))
-      (should (equal "--git-repo /tmp\n"
-                     (buffer-substring-no-properties (point-min) (point-max)))))))
+      (should (equal "--git-repo /tmp\n" (get-buffer-as-string))))))
 
 (my/gh-test/deftest my/gh//extract-previous-msg ()
   (with-temp-buffer
@@ -208,7 +221,7 @@
                          "# I SHOULD BE IGNORED"
                          my/gh/git-scissors-line
                          "I should also be ignored")
-                   (s-lines (buffer-substring-no-properties (point-min) (point-max)))))))
+                   (s-lines (get-buffer-as-string))))))
 
 (my/gh-test/deftest my/gh//has-previous-msg ()
   (with-temp-buffer
@@ -334,6 +347,10 @@
   (with-temp-buffer
     (insert-file filename)
     (buffer-string)))
+
+(defun get-buffer-as-string (&optional buff-or-name)
+  (with-current-buffer (or buff-or-name (current-buffer))
+    (buffer-substring (point-min) (point-max))))
 
 (defun fake-pr ()
   (let ((table (make-hash-table :test 'equal)))

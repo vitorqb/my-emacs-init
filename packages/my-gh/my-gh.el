@@ -19,6 +19,7 @@
 (require 'my-gh-core)
 (require 'my-gh-edit-pr-body)
 (require 'my-gh-commit-msg)
+(require 'ansi-color)
 
 (defvar my/gh/on-browser-open-request
   (lambda ()
@@ -33,6 +34,26 @@
   (interactive)
   (shell-command "gh repo view --web")
   (funcall my/gh/on-browser-open-request))
+
+(defun my/gh/view-pr ()
+  (interactive)
+  (-> (my/gh//current-pr-number)
+      (my/gh//start-pr-view-process)
+      (process-buffer)
+      (display-buffer)))
+
+(defun my/gh//start-pr-view-process (pr-number)
+  (message "Fetching %s..." pr-number)
+  (let ((process-environment (copy-sequence process-environment))
+        (buff (format "*pr-%s*" pr-number)))
+    (when (get-buffer buff)
+      (kill-buffer buff))
+    (setenv "GH_PROMPT_DISABLE" "1")
+    (setenv "GH_SPINNER_DISABLED" "yes")
+    (make-process :name "*fetch-pr*"
+                  :buffer buff
+                  :filter #'my/gh//ansi-color-process-filter
+                  :command (list "gh" "pr" "view" "--comments" pr-number))))
 
 (defun my/gh/open-pr-on-browser ()
   (interactive)
@@ -168,23 +189,42 @@
   (my/gh/fetch-and-goto "master"))
 
 (when (require 'hydra nil 'noerror)
+  (defun my/setup-hydra/gh-pr-hydra ()
+    (defhydra my/gh-pr-hydra (:color blue)
+      ("v" #'my/gh/view-pr "View PR in emacs" :column "PR Actions")
+      ("o" #'my/gh/open-pr-on-browser "Open PR on browser")
+      ("n" #'my/gh/new-pr "Creates a new PR")
+      ("c" #'my/gh/checkout-pr "Checkout PR")
+      ("e" #'my/gh/edit-pr-body "Edit PR Body")))
+
   (defun my/setup-hydra/gh-hydra ()
+    (declare-function my/setup-hydra/gh-pr-hydra "my-gh")
+    (declare-function my/gh-pr-hydra/body "my-gh")
+    (my/setup-hydra/gh-pr-hydra)
     (defhydra my/gh-hydra (:color blue)
       ("b" #'my/gh/browse "Browses to file in github" :column "Github CLI!")
       ("B" #'my/gh/browse-url-to-clipboard "Copies github browse URL to clipboard")
       ("d" #'my/gh/fetch-and-goto-default-async "Fetch and go to default branch")
-      ("e" #'my/gh/edit-pr-body "Edit PR Body")
+      ("p" #'my/gh-pr-hydra/body "PR Actions (hydra)")
       ("r" #'my/gh/open-repo-on-browser "Open repo on browser")
-      ("p" #'my/gh/open-pr-on-browser "Open PR on browser")
-      ("P" #'my/gh/new-pr "Creates a new PR")
       ("c" #'my/gh/browse-commit "See the commit on github web")
-      ("o" #'my/gh/checkout-pr "Checkout PR")
       ("l" #'magit-reflog-head "Reflog HEAD")
       ("m" #'my/gh/insert-or-update-commit-msg "Inserts or updates the commit msg"))))
 
 (defun my/gh/default-branch ()
   (-> (shell-command-to-string "gh repo view --json 'defaultBranchRef' --jq '.defaultBranchRef.name'")
       (string-trim)))
+
+(defun my/gh//ansi-color-process-filter (process output)
+  (let ((buffer (process-buffer process)))
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (let ((inhibit-read-only t)
+              (start (point-max)))
+          (goto-char (point-max))
+          (insert output)
+          (ansi-color-apply-on-region start (point))
+          (ansi-osc-apply-on-region start (point)))))))
 
 (provide 'my-gh)
 ;;; my-gh.el ends here
