@@ -949,7 +949,9 @@
 
 ;; Use treesitter mode for JSON
 (if (treesit-language-available-p 'json)
-    (add-to-list 'major-mode-remap-alist '(json-mode . json-ts-mode))
+    (progn
+      (add-to-list 'major-mode-remap-alist '(json-mode . json-ts-mode))
+      (add-to-list 'major-mode-remap-alist '(js-json-mode . json-ts-mode)))
   (warn "Tree-sitter not available for JSON, using default json-mode"))
 
 ;; -----------------------------------------------------------------------------
