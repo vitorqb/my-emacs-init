@@ -11,7 +11,7 @@
          ("C-, P" . copilot-previous-completion))
   :init
   (setq copilot-server-executable (->> (getenv "HOME")
-                                       (format "mise -C %s exec -- which copilot-language-server")
+                                       (format "mise -C '%s' which copilot-language-server")
                                        (shell-command-to-string)
                                        (s-trim)))
   :config
