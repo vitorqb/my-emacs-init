@@ -183,7 +183,16 @@
     (projectile-mode +1)
     
     ;; And use ivy (S2) for completion
-    (setq projectile-completion-system 'ivy)))
+    (setq projectile-completion-system 'ivy)
+
+    ;; Pleae igore my home folder xD
+    (add-to-list 'projectile-ignored-projects (expand-file-name "~/"))
+    (defun my/ignore-home-projectile-root (orig-fn &optional dir)
+      (let ((root (funcall orig-fn dir)))
+        (unless (and root (string= (file-truename root) (file-truename "~/")))
+          root)))
+    (advice-add 'projectile-project-root :around #'my/ignore-home-projectile-root)
+))
 
 (use-package counsel-projectile
   :bind* (("C-c C-f" . 'counsel-projectile-find-file)
