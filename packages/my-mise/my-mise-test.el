@@ -9,5 +9,11 @@
   (cl-letf (((symbol-function 'shell-command-to-string)
              (lambda (_) test/my/mise/fake-mise-tasks-json)))
     (should (equal (my/mise/list-tasks) '("tci" "tformat")))))
+
+(ert-deftest test/my/mise/get-task ()
+  (cl-letf (((symbol-function 'shell-command-to-string)
+             (lambda (_) test/my/mise/fake-mise-tasks-json)))
+    (should (equal (my/mise/has-task? "tci") t))
+    (should (equal (my/mise/has-task? "not_a_task") nil))))
 ;;; my-mise-test.el ends here
 

@@ -23,6 +23,10 @@
        (json-parse-string)
        (-map (lambda (x) (gethash "name" x)))))
 
+(defun my/mise/has-task? (name)
+  (->> (my/mise/list-tasks)
+       (-any? (lambda (x) (string= name x)))))
+
 (defun my/mise/prompt-for-task ()
   (let ((tasks (my/mise/list-tasks)))
     (completing-read "Chose a task: " tasks nil t nil 'my/mise/prompt-for-task-history)))
